@@ -56,7 +56,7 @@ function render(){
  $('intro').append(el('h2',v==='search'?'「'+state.q+'」搜尋結果':labels[v]),el('p',excerpts[v]||'搜尋範圍包含攻略內文、物品、NPC 及流程地點。','lead'));
  if(v==='sources'){renderSources();return}
  let res=all.filter(x=>v==='search'||x.kind===kinds[v]);
- if(v==='search'){const terms=normalize(state.q).trim().split(/\s+/).filter(Boolean);res=res.filter(x=>terms.every(t=>index.get(x.id).includes(t)));const rank=x=>(normalize(x.name)===normalize(state.q)?150:0)+(terms.every(t=>normalize(x.name).includes(t))?80:0)+(x.kind==='g'?36:x.kind==='r'?10:0);res.sort((a,b)=>rank(b)-rank(a))}
+ if(v==='search'){let terms=normalize(state.q).trim().split(/\s+/).filter(Boolean);const pool=res;const match=words=>pool.filter(x=>words.every(t=>index.get(x.id).includes(t)));res=match(terms);if(!res.length){const core=normalize(state.q).replace(/怎麼取得|如何取得|取得方法|獲得方法|入隊條件|招募條件|專屬劇情|怎麼加入|怎麼入隊|如何入隊|哪裡取得|哪裡買|怎麼拿|在哪裡|怎麼練|怎麼刷|取得|入隊|[？?]/g,' ').trim().split(/\s+/).filter(Boolean);if(core.length){terms=core;res=match(core)}}const rank=x=>(normalize(x.name)===normalize(state.q)?150:0)+(terms.every(t=>normalize(x.name).includes(t))?80:0)+(x.kind==='g'?36:x.kind==='r'?10:0);res.sort((a,b)=>rank(b)-rank(a))}
  function change(key,val){location.hash=hash({...state,[key]:val,cat:key==='type'?'':(key==='cat'?val:state.cat)})}
  if(v==='search'){const opt=[['','全部內容'],['g','實戰攻略'],['d','遊戲圖鑑'],['r','全流程']];$('filters').append(chips('內容類別',opt,state.type,v=>change('type',v)));if(state.type)res=res.filter(x=>x.kind===state.type)}
  const cats=[...new Set(res.map(x=>x.cat))];if(v!=='search'||state.type){$('filters').append(chips('分類',[['','全部'],...cats.map(c=>[c,c])],state.cat,c=>change('cat',c)));if(state.cat)res=res.filter(x=>x.cat===state.cat)}
