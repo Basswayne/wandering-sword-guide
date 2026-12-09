@@ -63,16 +63,18 @@ function skillMeta(x){
 }
 function skillFormLabel(form){return form==='絕式'?'絕學（絕式）':form}
 function detailsLink(x,v=categoryFor(x),state={}){return {v,id:x.id,q:state.q,cat:state.cat,form:state.form,quality:state.quality,special:state.special,timing:state.timing}}
+function promotionCondition(condition){
+ const match=tr(condition).match(/^(接取|完成)：未接取:\s*(晉升.+)$/);
+ if(match)return [match[1],match[2].replace(/·步驟\d+$/,'')]
+}
 function timingFor(x){
  const manual=questTiming[bare(x.name)];
  if(manual)return manual;
  if(!x.path)return;
  const r=db.quests[idOf(x.path)];if(!r)return;
- const names=[r,...r[2].map(id=>db.quests[id]).filter(Boolean)].flatMap(q=>q[3])
-   .flatMap(line=>line.match(/未接取:\s*(.+)/)?.[1]||[])
-   .map(name=>tr(name).replace(/·步驟\d+$/,''));
- const checkpoints=[...new Set(names.filter(name=>name.startsWith('晉升')))];
- if(checkpoints.length)return ['主線截止','這條任務的部分接取或完成階段要求尚未觸發：'+checkpoints.join('、')+'。在挑戰或回報晉升事件之前先處理。',['W']];
+ const checkpoints=[...new Set([r,...r[2].map(id=>db.quests[id]).filter(Boolean)]
+   .flatMap(q=>q[3]).flatMap(condition=>promotionCondition(condition)?.[1]||[]))];
+ if(checkpoints.length)return ['主線截止','須在'+checkpoints.join('或')+'前完成。',['W']];
 }
 function searchText(value){
  return String(value??'').replace(/\[\[([^|\]]+)(?:\|([^\]]+))?\]\]/g,(_,a,b)=>b||titleOf(a))
@@ -124,7 +126,10 @@ function renderRoute(state){
  main.append(nav);showSources(main,['U','L',String(n),'D']);
 }
 function effectLines(id,seen=new Set()){if(seen.has(id))return[];seen.add(id);const t=db.quests[id];if(!t)return[];let out=t[4].map(s=>s.replace(/^(普通|困難|困难|極難|极难)：/,'').replace(/；?任务步骤 → [^；]+/g,'').replace(/；?任務步驟 → [^；]+/g,'').trim()).filter(Boolean);for(const a of t[5]){const q=db.quests[a];if(q&&/步骤\d+|步驟\d+|任务\d+|任務\d+/.test(q[0]))out.push(...effectLines(a,seen))}return [...new Set(out)]}
-function readableCondition(s){return tr(s).replace(/^完成：物品:\s*/,'完成條件：持有 ').replace(/^接取：/,'接取條件：').replace(/^完成：/,'完成條件：')}
+function readableCondition(s){
+ const promotion=promotionCondition(s);
+ if(promotion)return '須在'+promotion[1]+'前'+promotion[0]+'。';
+ return tr(s).replace(/^完成：物品:\s*/,'完成條件：持有 ').replace(/^接取：/,'接取條件：').replace(/^完成：/,'完成條件：')}
 function readableReward(s){return tr(s).replace(/失去 ([^；]+?) ×99(?=；|$)/g,'清除任務物品 $1（依任務交付數量）').replace(/失去 /g,'交付／消耗 ').replace(/；/g,'、')}
 function questSteps(parent,key,rows){const ol=E('ol','','quest-steps');rows.forEach(([head,desc,cond=[],reward=[]],i)=>{const li=E('li');li.classList.toggle('completed',done.has(key+'-'+i));const b=markCheckbox(key+'-'+i,checked=>li.classList.toggle('completed',checked),tr(head)+' 已完成');const copy=E('div','','stepcopy');copy.append(E('h3',tr(head)));if(desc&&desc!==head&&!/^(暫無|暂无)描述[。.]?$/.test(desc))P(copy,desc);for(const c of cond)P(copy,readableCondition(c),'muted');for(const r of reward)P(copy,'完成後：'+readableReward(r),'reward-line');li.append(E('span',String(i+1),'number'),copy,b);ol.append(li)});parent.append(ol)}
 function renderQuestBody(parent,x,embedded=false){
@@ -134,10 +139,10 @@ function renderQuestBody(parent,x,embedded=false){
  if(hepuGuide.quests.includes(name))parent.append(A('和璞山莊的問答、打造與伙房',{v:'items',id:hepuGuide.id},'inline-link'));
  if(manual){const p=panel(parent,'接取地點／條件');P(p,manual[0]);warn(p,manual[3]);const pp=panel(parent,'照這個順序解任務');questSteps(pp,'qm-'+(qid||norm(name)),manual[1]);gain(pp,manual[2]);if(embedded)return}
  if(!r){if(!manual)P(parent,'這個任務尚無可用的結構化資料，請在站內查相近名稱或流程。','muted');return}
- if(!manual){const p=panel(parent,'任務目的與接取線索');if(r[1]&&!/暂无描述/.test(r[1]))P(p,r[1]);else P(p,'遊戲資料未提供完整接取說明；下方列出已知目標與條件。','muted');r[3].forEach(s=>P(p,s));const routes=PLAY_ROUTE.flatMap(([title,,ss],i)=>ss.filter(s=>norm(s[2])===norm(name)).map(s=>[title,i+1,s]));if(routes.length){P(p,'推薦處理時機');routes.forEach(([t,i,s])=>p.append(A(t+'・'+s[1],{v:'route',chapter:i},'inline-link')))}}
+ if(!manual){const p=panel(parent,'任務目的與接取線索');if(r[1]&&!/暂无描述/.test(r[1]))P(p,r[1]);else P(p,'遊戲資料未提供完整接取說明；下方列出已知目標與條件。','muted');r[3].forEach(s=>P(p,readableCondition(s)));const routes=PLAY_ROUTE.flatMap(([title,,ss],i)=>ss.filter(s=>norm(s[2])===norm(name)).map(s=>[title,i+1,s]));if(routes.length){P(p,'推薦處理時機');routes.forEach(([t,i,s])=>p.append(A(t+'・'+s[1],{v:'route',chapter:i},'inline-link')))}}
  const children=[...new Set(r[2])];const steps=children.map(id=>{const z=db.quests[id];if(!z)return null;return [z[0],z[1],z[3],effectLines(id)]}).filter(Boolean).filter(z=>!(/^(任務|任务)\d+$|·步[骤驟]\d+$/.test(z[0])&&!z[2].length&&!z[3].length&&(!z[1]||z[1]==='暂无描述。')));
  const p=panel(parent,manual?'遊戲內任務階段與獎勵（完整核對）':'任務步驟・依遊戲進度執行');
- if(steps.length){P(p,'下列是遊戲 v1.24.32 記錄的實際任務階段。若出現同名階段，依路線及當前任務提示選擇。','muted');questSteps(p,'q-'+qid,steps)}else{P(p,'此任務沒有獨立子階段。依上方目的交談、交付或完成戰鬥。','muted');if(r[3].length)r[3].forEach(s=>P(p,s))}
+ if(steps.length){P(p,'下列是遊戲 v1.24.32 記錄的實際任務階段。若出現同名階段，依路線及當前任務提示選擇。','muted');questSteps(p,'q-'+qid,steps)}else{P(p,'此任務沒有獨立子階段。依上方目的交談、交付或完成戰鬥。','muted');if(r[3].length)r[3].forEach(s=>P(p,readableCondition(s)))}
  const rewards=effectLines(qid);if(rewards.length){const a=panel(parent,'任務獎勵與完成效果');rewards.forEach(s=>P(a,s))}
  if(!embedded)showSources(parent,[...(manual?.[4]||['W']),...(timing?.[2]||[])],x.path)
 }
@@ -191,7 +196,7 @@ function timingView(main){
  for(const kind of display){
    const p=panel(main,kind);
    const matches=rows.filter(([,entry])=>entry[0]===kind);
-   table(p,['任務','什麼時候先處理'],matches.map(([q,[,desc]])=>[A(bare(q.name),{v:'quests',id:q.id}),desc]));
+   table(p,['任務','最晚何時做／怎麼選'],matches.map(([q,[,desc]])=>[A(bare(q.name),{v:'quests',id:q.id}),desc]));
  }
  P(main,'未列出截止條件的任務仍可能受章節、隊伍與好感影響。可到個別任務頁核對接取條件。','muted');
  showSources(main,['D','HP','H26','HC','HS','W'])
