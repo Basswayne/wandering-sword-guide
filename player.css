@@ -82,3 +82,28 @@ main{min-width:0;padding:22px 30px 50px;max-width:1232px}.crumb{font-size:15px;c
  .party-stage-head h2{font-size:1.1rem}
  .party-card{padding:12px 14px}
 }
+.ach-progress,.ach-flag,.ach-sub,.ach-sub label{display:flex;gap:12px;align-items:center}
+.ach-progress{max-width:600px;flex-wrap:wrap}
+.ach-progress progress{flex:1;min-width:90px;height:18px;accent-color:var(--accent)}
+.ach-picker select,.ach-flag{border:1px solid #98ada4;background:var(--paper);padding:9px 12px;border-radius:6px;color:var(--ink);font-size:1rem}
+.ach-picker select{max-width:100%;min-width:0}
+.ach-grid{margin:12px 0}
+.ach-row{position:relative;background:var(--paper);border:1px solid #cbd6cb;border-radius:9px}
+.ach-row:hover{border-color:var(--accent)}
+.ach-row.marked{background:#e1eee4;border-color:#70a28f}
+.ach-link{display:block;padding:15px 17px;height:100%;text-decoration:none;color:var(--ink)}
+.ach-label{color:#285b50;font-weight:600}
+.ach-link h2{font-size:1.25rem;margin:5px 25px 3px 0;line-height:1.4}
+.ach-link p,.ach-goal p{margin:5px 0 0;font-size:1rem;line-height:1.7}
+.ach-row input,.ach-flag input,.ach-checks input{accent-color:var(--accent);width:22px;height:22px;cursor:pointer;margin:0;flex-shrink:0}
+.ach-row input{position:absolute;top:14px;right:15px}
+.ach-goal{background:#e2ede4;color:#173f33;border-radius:7px;padding:15px 18px;margin-bottom:14px}
+.ach-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr));gap:0 24px}
+.ach-sub{border-top:1px solid var(--line);padding:10px 0;justify-content:space-between;flex-wrap:wrap;gap:5px}
+.ach-sub label,.ach-flag{cursor:pointer}
+.ach-sub a,.ach-picker .btn,.ach-flag strong{font-size:1rem}
+@media(max-width:640px){.ach-picker{gap:7px}.ach-picker select{flex:1;padding:8px 4px}.ach-picker .btn{padding:8px 6px}.ach-picker input{flex-basis:100%}.ach-sub{gap:8px}}
+.ach-hint{flex-basis:100%;padding-left:34px;line-height:1.65}.ach-goal+.warning{margin-bottom:14px;font-size:1rem}
+.ach-chapter{background:#e3ede5;padding:10px 14px;border-radius:6px;margin:0 0 15px}
+.ach-chapter summary{font-weight:bold;cursor:pointer;color:#194e43;font-size:1rem}
+.ach-chapter .party-related{margin-bottom:4px}

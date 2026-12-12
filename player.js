@@ -19,7 +19,7 @@ function readSaved(key,fallback){try{return JSON.parse(localStorage.getItem(key)
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 const done=new Set(readSaved('ws-guide-v2-done',[]));
 let lastChapter=Number(readSaved('ws-guide-v2-chapter',1))||1,hideDone=false;
-const categories=[['route','照著玩'],['quests','任務攻略'],['timing','支線時限'],['skills','武學取得'],['items','物品／裝備'],['party','夥伴與劇情'],['tips','練功與技巧'],['other','地圖與圖鑑'],['sources','資料來源']];
+const categories=[['route','照著玩'],['quests','任務攻略'],['achievements','成就攻略'],['timing','支線時限'],['skills','武學取得'],['items','物品／裝備'],['party','夥伴與劇情'],['tips','練功與技巧'],['other','地圖與圖鑑'],['sources','資料來源']];
 const routeOrder=PLAY_ROUTE.map((_,i)=>i+1);
 [routeOrder[30],routeOrder[31]]=[32,31];
 const skillForms=['普攻','二式','三式','絕式','心法','輕功','未分類'];
@@ -125,6 +125,8 @@ function companionDetail(main,c){
    main.append(extra)
  }
  const foot=E('div','','party-related');
+ const prize=achievements().find(x=>x.name==='招募'+c.name);
+ if(prize)foot.append(A('查看「'+prize.name+'」成就',{v:'achievements',id:prize.id},'btn'));
  foot.append(B('回到流程開頭',()=>window.scrollTo(0,0)),A('查看所有夥伴',{v:'party'},'btn'));
  main.append(foot);showSources(main,c.refs)
 }
@@ -142,6 +144,7 @@ function initData(){
  }
  all=all.filter(x=>!oldParty.has(x.id));
  all.push(hepuGuide,...GUIDES.filter(g=>g.kind==='g'&&g.cat!=='夥伴與專屬劇情'),...COMPANIONS);
+ installAchievements(all.filter(x=>x.cat==='成就'));
  const questNames=new Map(questList.map(q=>[norm(bare(q.name)),q]));
  for(const [n,,...tags] of ROUTE_TAGS){const found=[];for(const tag of tags){const key=norm(tag);const exact=questNames.get(key);if(exact)found.push(exact);else questList.filter(q=>norm(bare(q.name)).startsWith(key)||key.startsWith(norm(bare(q.name)))).slice(0,3).forEach(q=>found.push(q))}routeTagMap.set(n,[...new Set(found)])}
 }
@@ -193,7 +196,7 @@ function pathLink(path,label){const d=getPath(path),task=idOf(path);if(d)return 
 function inline(parent,value){let s=String(value??'');let start=0;for(const m of s.matchAll(/\[\[([^|\]]+)(?:\|([^\]]+))?\]\]/g)){parent.append(tr(s.slice(start,m.index)));parent.append(pathLink(m[1],tr(m[2]||titleOf(m[1]))));start=m.index+m[0].length}parent.append(tr(s.slice(start)));return parent}
 function itemRecord(path){return db.items[path]||db.items[path?.replaceAll('_',' ')]}
 function skillRecord(path){return db.skills[path]||db.skills[path?.replaceAll('_',' ')]}
-function categoryFor(x){if(/任務$/.test(x.cat))return 'quests';if(x.cat==='武學')return 'skills';if(/兵器|物品與防具/.test(x.cat))return 'items';if(x.kind==='field')return 'items';if(x.cat==='隊友條件'||x.cat==='夥伴與專屬劇情')return 'party';if(x.kind==='g')return 'tips';return 'other'}
+function categoryFor(x){if(x.ach)return 'achievements';if(/任務$/.test(x.cat))return 'quests';if(x.cat==='武學')return 'skills';if(/兵器|物品與防具/.test(x.cat))return 'items';if(x.kind==='field')return 'items';if(x.cat==='隊友條件'||x.cat==='夥伴與專屬劇情')return 'party';if(x.kind==='g')return 'tips';return 'other'}
 function markCheckbox(key,checkedHandler,label){const c=E('input');c.type='checkbox';c.checked=done.has(key);c.setAttribute('aria-label',label);c.onchange=()=>{if(c.checked)done.add(key);else done.delete(key);save('ws-guide-v2-done',[...done]);if(checkedHandler)checkedHandler(c.checked)};return c}
 function countChapter(i){return PLAY_ROUTE[i-1][2].reduce((n,_,j)=>n+Number(done.has('r'+i+'-'+j)),0)}
 function titleBlock(parent,title,subtitle){const box=E('div','','heading'),left=E('div');left.append(E('h1',title));if(subtitle)P(left,subtitle,'muted');box.append(left);parent.append(box);return box}
@@ -211,6 +214,7 @@ function renderRoute(state){
  function updateProgress(){const c=countChapter(n);label.textContent='行程已完成 '+c+' / '+steps.length;inner.style.width=(100*c/steps.length)+'%';for(const a of $('side').querySelectorAll('[data-chapter="'+n+'"] .side-counter'))a.textContent=c+'/'+steps.length}
  updateProgress();const actions=E('div','','actions');actions.append(B('選擇章節',()=>$('side').classList.toggle('mobile-open'),'btn mobile-only'));const toggle=B(hideDone?'顯示已完成':'隱藏已完成',()=>{hideDone=!hideDone;render()});toggle.setAttribute('aria-pressed',String(hideDone));actions.append(toggle,B('跳到下一未完成',()=>{const next=main.querySelector('.route-step:not(.done)');if(next)next.scrollIntoView({block:'center',behavior:'smooth'})}));main.append(actions);
  P(main,'支線與探索可按需求穿插。有「時限」或「分歧」標記的步驟請在推進主線前查看。勾選後會在這台裝置保留進度。','muted');
+ chapterAchPanel(main,n);
  if([5,30,31,32,42,44].includes(n)){
    const box=panel(main,n===32?'進莊後先查':'推進主線前確認');
    if(n===32||n===30||n===31)box.append(A('和璞山莊問答、打造與伙房',{v:'items',id:hepuGuide.id},'btn'));
@@ -334,7 +338,7 @@ function otherDetail(main,x){
  const host=panel(main,'詳細遊戲資料');P(host,'這個分類可按下方按鈕讀取站內詳細資料。','muted');host.append(B('展開資料',()=>loadWikiDetail(x,host)));showSources(main,['W'],x.path)
 }
 async function loadWikiDetail(x,host){host.replaceChildren(E('h2','詳細資料'),E('p','讀取中…'));try{const url=new URL('https://yijianwiki.cn/api.php');url.search=new URLSearchParams({action:'parse',page:x.path,prop:'text',format:'json',formatversion:'2',origin:'*'});const r=await fetch(url,{signal:AbortSignal.timeout(14000)});const html=(await r.json()).parse?.text;if(!html)throw Error();const tmp=document.createElement('template');tmp.innerHTML=html;const root=tmp.content.querySelector('.mw-parser-output')||tmp.content;root.querySelectorAll('script,style,iframe,form,figure,.wiki-nav,.wiki-footer,.mw-editsection').forEach(n=>n.remove());host.replaceChildren(E('h2','詳細資料'));for(const n of root.querySelectorAll('h2,h3,p,li,table')){if(n.closest('table')&&n.tagName!=='TABLE')continue;if(!n.textContent.trim())continue;if(n.tagName==='TABLE'){const rows=[...n.rows].map(row=>[...row.cells].map(c=>tr(c.textContent.trim())));table(host,rows.shift()||[],rows)}else if(n.tagName==='H2'||n.tagName==='H3')host.append(E('h3',tr(n.textContent)));else P(host,tr(n.textContent))}}catch{host.replaceChildren(E('h2','詳細資料'),E('p','原始資料服務目前無法讀取。站內已有遊玩流程和主要任務／武學／物品資料。'),B('重試',()=>loadWikiDetail(x,host)))}}
-function teaser(x){if(x.kind==='companion')return x.intro;if(x.kind==='field')return '琢玉樓掌事兌換、珠光寶氣五種寶石、伙房四種食材與山莊問答。';if(x.kind==='g')return x.steps[0];if(x.kind==='npc')return x.info;if(/任務$/.test(x.cat)){const help=lookupHelp(x.name),q=db.quests[idOf(x.path)];return help?help[0]:(q?.[1]||'查看遊戲內任務階段');}
+function teaser(x){if(x.ach)return x.ach.goal;if(x.kind==='companion')return x.intro;if(x.kind==='field')return '琢玉樓掌事兌換、珠光寶氣五種寶石、伙房四種食材與山莊問答。';if(x.kind==='g')return x.steps[0];if(x.kind==='npc')return x.info;if(/任務$/.test(x.cat)){const help=lookupHelp(x.name),q=db.quests[idOf(x.path)];return help?help[0]:(q?.[1]||'查看遊戲內任務階段');}
  if(x.cat==='武學'){const h=skillHelp(x)[0];if(h)return searchText(h[1]+'｜'+h[2]);const r=skillRecord(x.path);return r?.[2]?.length?'請教：'+tr(r[2][0][0].replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g,'$1'))+'・'+tr(r[2][0][2]):r?.[3]?.length?'有秘籍路徑，點開查來源':x.info||'查看招式效果'}
  if(/兵器|物品與防具/.test(x.cat)){const h=itemHelp(x.name,itemRecord(x.path))[0];if(h)return searchText(h[1]+'｜'+h[2]);const rows=getSourceRows(itemRecord(x.path)).filter(usableSource);if(rows.length){const r=rows[0];return (methodLabel[r[0]]||tr(r[0]))+'｜'+tr(r[1].replace(/\[\[([^|\]]+)(?:\|([^\]]+))?\]\]/g,(_,a,b)=>b||titleOf(a)))}return x.info||'查看物品用途及來源'}
  return x.info||x.cat;
@@ -405,6 +409,11 @@ function listView(state){
  const main=$('content'),v=state.v;let res=[],title='',sub='',opts=[];if(v==='skills')return skillList(main,state);
  if(v==='search'){title='搜尋「'+state.q+'」';const clean=s=>norm(s).replace(/怎麼取得|如何取得|取得方法|獲得方法|入隊條件|招募條件|專屬劇情|怎麼拿|在哪裡|怎麼刷|如何解|怎麼解|任務流程|[?？]/g,'');const terms=state.q.trim().split(/\s+/).map(clean).filter(Boolean);const term=terms.join('')||norm(state.q);const named=companionFor(term)||COMPANIONS.find(c=>norm(state.q).includes(norm(c.name)));
  const candidates=[...all,...npcList.filter(n=>!companionFor(n.name))];const getIndex=x=>{
+ if(x.ach){
+   const key=achNorm(term.replace(/成就|達成條件/g,''));
+   const idx=achNorm([x.name,x.cat,...x.steps].join(' '));
+   return (key&&idx.includes(key)?term+' ':'')+idx
+ }
  if(x.kind==='companion'){
    if(x===named&&(companionFor(term)===x||/入隊|招募|加入|夥伴|隊友|後續|劇情|歸隊|失敗|離隊|好感|選項/.test(tr(state.q))))return norm(state.q+' '+term);
    if(named&&x!==named&&companionFor(term))return '';
@@ -414,12 +423,12 @@ function listView(state){
  const skill=x.cat==='武學'?skillMeta(x):null;
  return norm(searchText([x.name,x.cat,x.info,x.scope,...(x.steps||[]),teaser(x),manual?.slice(0,4),timing?.[1],
     ...(skill?[skillFormLabel(skill.form),skill.family,skill.quality,skillHelp(x)]:findHelp(x.name))].join(' ')))
- };res=candidates.filter(x=>{const idx=getIndex(x);return terms.length?terms.every(t=>idx.includes(t)):idx.includes(term)});const partyQuery=/入隊|招募|夥伴|隊友/.test(tr(state.q));const score=x=>(x===named?3500:0)+(partyQuery&&x.cat==='夥伴與專屬劇情'&&norm(x.name).includes(term)?2000:0)+(norm(bare(x.name))===term?1000:norm(x.name).includes(term)?500+(x.kind==='g'?30:0):x.kind==='g'?100:25);res.sort((a,b)=>score(b)-score(a));opts=[['','全部'],['quests','任務'],['skills','武學'],['items','物品／裝備'],['party','夥伴'],['tips','攻略'],['other','其他']];if(state.cat)res=res.filter(x=>categoryFor(x)===state.cat)}
+ };res=candidates.filter(x=>{const idx=getIndex(x);return terms.length?terms.every(t=>idx.includes(t)):idx.includes(term)});const partyQuery=/入隊|招募|夥伴|隊友/.test(tr(state.q));const score=x=>(x.ach&&achNorm(x.name)===achNorm(term.replace(/成就|達成條件/g,''))?4000:0)+(x===named?3500:0)+(partyQuery&&x.cat==='夥伴與專屬劇情'&&norm(x.name).includes(term)?2000:0)+(norm(bare(x.name))===term?1000:norm(x.name).includes(term)?500+(x.kind==='g'?30:0):x.kind==='g'?100:25);res.sort((a,b)=>score(b)-score(a));opts=[['','全部'],['quests','任務'],['skills','武學'],['items','物品／裝備'],['party','夥伴'],['achievements','成就'],['tips','攻略'],['other','其他']];if(state.cat)res=res.filter(x=>categoryFor(x)===state.cat)}
  else if(v==='quests'){title='主線與支線任務';sub='顯示接取條件、所有任務階段、獎勵與分歧。';res=questList;opts=[['','全部'],['主線任務','主線'],['支線任務','支線']];if(state.timing)res=res.filter(x=>timingFor(x)?.[0]===state.timing)}
  else if(v==='items'){title='物品、裝備與取得方式';sub='直接查購買對象、掉落、任務獎勵、寶箱或打造。';res=all.filter(x=>/兵器|物品與防具/.test(x.cat));opts=[['','全部'],['兵器','兵器'],['防具','防具'],['配方','圖紙／配方'],['秘籍','秘籍'],['药物','藥品'],['材料','材料']];if(state.cat)res=res.filter(x=>norm(x.cat+' '+x.info+' '+x.name).includes(norm(state.cat)))}
  else if(v==='party')return partyList(main,state);
  else if(v==='tips'){title='練功與技巧';sub='練武學點、經脈、流派、隱藏物品、解謎與關鍵分歧。';res=all.filter(x=>x.kind==='g'&&x.cat!=='夥伴與專屬劇情');opts=[['','全部'],...[...new Set(res.map(x=>x.cat))].map(c=>[c,c])]}
- else{title='地圖、生活技藝與收集';sub='選擇分類或直接在上方搜尋。';res=all.filter(x=>categoryFor(x)==='other');opts=[['','全部'],['地圖','地圖'],['打造','打造'],['煉丹','煉丹'],['烹飪','烹飪'],['採集','採集'],['分解','分解'],['經脈','經脈'],['魚種','魚種'],['成就','成就']]}
+ else{title='地圖、生活技藝與收集';sub='選擇分類或直接在上方搜尋。';res=all.filter(x=>categoryFor(x)==='other');opts=[['','全部'],['地圖','地圖'],['打造','打造'],['煉丹','煉丹'],['烹飪','烹飪'],['採集','採集'],['分解','分解'],['經脈','經脈'],['魚種','魚種']]}
  if(!['search','skills','items'].includes(v)&&state.cat)res=res.filter(x=>x.cat===state.cat);
  titleBlock(main,title,sub);
  if(v==='quests'){
@@ -428,13 +437,13 @@ function listView(state){
    controls.append(A('看全部支線截止與分歧',{v:'timing'},'btn'));main.append(controls)
  }
  if(v==='items')main.append(A('和璞山莊問答、打造與伙房',{v:'items',id:hepuGuide.id},'btn primary'));
- const chips=E('div','','chips');opts.forEach(([val,label])=>chips.append(A(label,{v,q:state.q,cat:val,timing:state.timing},'chip'+(state.cat===val?' active':''))));main.append(chips,E('p',res.length.toLocaleString()+' 筆符合資料','muted'));
+ const chips=E('div','','chips');if(v==='other')chips.append(A('成就攻略',{v:'achievements'},'chip'));opts.forEach(([val,label])=>chips.append(A(label,{v,q:state.q,cat:val,timing:state.timing},'chip'+(state.cat===val?' active':''))));main.append(chips,E('p',res.length.toLocaleString()+' 筆符合資料','muted'));
  appendRows(main,res,state);if(!res.length)P(main,'找不到結果。可試較短的關鍵字、原名或其他分類。');
 }
-function sources(main){titleBlock(main,'攻略來源與版本','2026-12-12 ・ Steam PC v1.24.32');const p=panel(main,'涵蓋範圍');P(p,'本版包含 '+PLAY_ROUTE.length+' 段可勾選行程、'+questList.length+' 條主支線索引、'+Object.keys(db.quests).length+' 筆任務階段、'+Object.keys(db.skills).length+' 筆遊戲武學資料、'+Object.keys(db.items).length+' 個物品詳細頁（含重名、NPC 專用和內部模板）。');P(p,'行程按遊玩階段重整，DLC、支線可穿插。實際遊戲可能因好感、隊伍、前置、難度或更新不同而分歧。已把遊戲資料記錄的條件和來源列在本站；沒有資料的項目會明確標示。');P(p,'主支線、武學、兵器與物品來源資料已儲存至站內。地圖和其他技藝的長篇原始資料可在頁內選擇讀取。');for(const k of ['P','P31','P26','D','HP','H26','HC','HM','U','L','ART','COL','B','S','M','DL','W'])if(SOURCES[k]){const x=panel(main,SOURCES[k][0]);P(x,SOURCES[k][2]);x.append(A('原文 ↗',SOURCES[k][1]))}const a=panel(main,'授權');P(a,'遊戲資料部分由逸劍風雲決 Wiki v1.24.32 公開資料（CC BY-SA 4.0）轉換欄位、加上繁體與查詢操作。');a.append(A('CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/'));P(a,'參考玩家攻略的事實與內容依各個任務／章節的資料出處核對，未實機逐一驗證。')}
+function sources(main){titleBlock(main,'攻略來源與版本','2026-12-13 ・ Steam PC v1.24.32');const p=panel(main,'涵蓋範圍');P(p,'本版包含 '+achievements().length+' 項成就、'+PLAY_ROUTE.length+' 段可勾選行程、'+questList.length+' 條主支線索引、'+Object.keys(db.quests).length+' 筆任務階段、'+Object.keys(db.skills).length+' 筆遊戲武學資料、'+Object.keys(db.items).length+' 個物品詳細頁（含重名、NPC 專用和內部模板）。');P(p,'行程按遊玩階段重整，DLC、支線可穿插。實際遊戲可能因好感、隊伍、前置、難度或更新不同而分歧。已把遊戲資料記錄的條件和來源列在本站；沒有資料的項目會明確標示。');P(p,'主支線、武學、兵器與物品來源資料已儲存至站內。地圖和其他技藝的長篇原始資料可在頁內選擇讀取。');for(const k of ['ACH','ALIST','A','END','P','P31','P26','D','HP','H26','HC','HM','U','L','ART','COL','B','S','M','DL','W'])if(SOURCES[k]){const x=panel(main,SOURCES[k][0]);P(x,SOURCES[k][2]);x.append(A('原文 ↗',SOURCES[k][1]))}const a=panel(main,'授權');P(a,'遊戲資料部分由逸劍風雲決 Wiki v1.24.32 公開資料（CC BY-SA 4.0）轉換欄位、加上繁體與查詢操作。');a.append(A('CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/'));P(a,'參考玩家攻略的事實與內容依各個任務／章節的資料出處核對，未實機逐一驗證。')}
 const itemsById=()=>new Map(all.map(x=>[x.id,x]));
 function render(){
- const p=Object.fromEntries(new URLSearchParams(location.hash.slice(1)));let v=p.v||'route';if(v==='guide')v='tips';if(v==='data')v='other';if(!categories.some(k=>k[0]===v)&&v!=='search')v='route';
+ const p=Object.fromEntries(new URLSearchParams(location.hash.slice(1)));let v=p.v||'route';if((v==='other'||v==='data')&&p.cat==='成就')v='achievements';if(achievements().some(x=>x.id===p.id))v='achievements';if(v==='guide')v='tips';if(v==='data')v='other';if(!categories.some(k=>k[0]===v)&&v!=='search')v='route';
  const state={v,q:p.q||'',cat:p.cat||'',form:p.form||'',quality:p.quality||'',special:p.special||'',timing:p.timing||'',chapter:Math.max(1,Math.min(PLAY_ROUTE.length,Number(p.chapter)||lastChapter)),npc:p.npc,name:p.name,id:p.id};$('q').value=state.q;
  const nav=$('nav');nav.replaceChildren();categories.forEach(([k,l])=>nav.append(A(l,{v:k},k===v?'active':'')));sideNavigation(state);
  const active=nav.querySelector('.active');
@@ -442,6 +451,8 @@ function render(){
  const main=$('content');main.replaceChildren();const x=oldParty.get(p.id)||itemsById().get(p.id);if(state.npc){const c=companionFor(db.npcs[state.npc]?.[0]||state.name);
  if(c){main.append(A('← 所有夥伴',{v:'party'},'btn'));companionDetail(main,c);return}
  main.append(A('← 返回搜尋',{v:'search',q:state.name||''},'btn'));npcDetail(main,state);return}
+ if(x?.ach)return achDetail(main,x,p);
+ if(v==='achievements'&&!x)return achList(main,state,p);
  if(x){const back=E('div','','crumb');back.append(A('← '+(p.q?'搜尋結果':'返回分類'),{v:p.q?'search':v,q:p.q||'',cat:p.cat,form:p.form,quality:p.quality,special:p.special,timing:p.timing}));main.append(back);if(x.kind==='companion'){
    if(p.q)back.append(A('所有夥伴',{v:'party'},'inline-link'));
    companionDetail(main,x);return
