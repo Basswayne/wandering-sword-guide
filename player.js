@@ -102,12 +102,22 @@ function companionDetail(main,c){
    const extra=E('details','','panel');extra.append(E('summary','查看'+c.name+'的遊戲資料與物品'));
    extra.ontoggle=()=>{
      if(!extra.open||extra.children.length>1)return;
-     const rows=[];
+     const variants=new Map(),rows=[];
      for(const n of npcs){
-       const id=idOf(n.path),r=db.npcs[id];P(extra,n.name+' · '+tr(r[2])+' · 等級 '+r[3]);
-       for(const [path,item] of Object.entries(db.items)){
-         const hits=item[1].filter(row=>row[1]?.includes('('+id+')')&&usableSource(row));
-         if(hits.length)rows.push([pathLink(path,titleOf(path)),[...new Set(hits.map(h=>methodLabel[h[0]]||tr(h[0])))].join('、')])
+       const id=idOf(n.path),r=db.npcs[id];
+       variants.set('('+id+')',tr(r[2])+' · 等級 '+r[3])
+     }
+     P(extra,'不同劇情中出現的身分與等級');
+     for(const label of new Set(variants.values()))P(extra,label);
+     const ids=[...variants.keys()];
+     for(const [path,item] of Object.entries(db.items)){
+       const methods=new Set();
+       for(const row of item[1]){
+         if(row[1]&&ids.some(id=>row[1].includes(id))&&usableSource(row))methods.add(methodLabel[row[0]]||tr(row[0]))
+       }
+       if(methods.size){
+         const quality=getPath(path)?.info?.split('｜').find(t=>skillQualities.includes(t));
+         rows.push([pathLink(path,titleOf(path)+(quality?'（'+quality+'）':'')),[...methods].join('、')])
        }
      }
      if(rows.length)table(extra,['物品','取得方式'],rows)
